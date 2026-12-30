@@ -10,7 +10,7 @@
     </nav>
     <div class="languages" role="group" aria-label="@T["Language"]">
         <button class="@(Languages.Current == "en" ? "on" : "")" @onclick="@(() => Switch("en-US"))">English</button>
-        <button class="@(Languages.Current == "it" ? "on" : "")" @onclick="@(() => Switch("it-IT"))">Italiano</button>
+        <button class="@(Languages.Current == "it" ? "on" : "")" @onclick="@(() => Switch("it-IT"))">Italian</button>
     </div>
 </header>
 <main>@Body</main>
