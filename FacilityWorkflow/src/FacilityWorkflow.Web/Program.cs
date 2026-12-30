@@ -28,7 +28,7 @@ if (await repository.LoadAsync("hvacRepair") is null)
 
 app.UseRequestLocalization(Languages.Options);
 app.UseAntiforgery();
-app.MapStaticAssets();
+app.UseStaticFiles();
 app.MapGet("/language/{culture}", Languages.Switch);
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 app.Run();

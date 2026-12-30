@@ -33,7 +33,7 @@
     <button @onclick="@(() => _canvas.Undo())" disabled="@(!_ready)">@T["Undo"]</button>
     <button @onclick="@(() => _canvas.Redo())" disabled="@(!_ready)">@T["Redo"]</button>
     <span class="gap"></span>
-    <button @onclick="Validate" disabled="@(!_ready)">@T["Validate"]</button>
+    <button @onclick="ShowProblems" disabled="@(!_ready)">@T["Validate"]</button>
     <button @onclick="@(() => ExportAsync(DiagramExportFormat.SVG))" disabled="@(!_ready)">@T["ExportSvg"]</button>
     <button @onclick="@(() => ExportAsync(DiagramExportFormat.PNG))" disabled="@(!_ready)">@T["ExportPng"]</button>
     <span class="state">
@@ -46,11 +46,12 @@
 
 <div class="work">
     <section class="panel">
-        <SfSymbolPaletteComponent @ref="_palette" Height="640px" Width="100%" Palettes="_palettes"
-                                  SymbolWidth="140" SymbolHeight="64" SymbolMargin="_symbolMargin" />
+        <SfSymbolPaletteComponent @key="_paletteTarget" @ref="_palette" Height="640px" Width="100%" Palettes="_palettes"
+                                  SymbolWidth="140" SymbolHeight="84" SymbolMargin="_symbolMargin"
+                                  GetSymbolInfo="DescribeSymbol" />
     </section>
     <section class="panel canvas">
-        <WorkflowCanvas @ref="_canvas" Changed="OnChanged" Loaded="OnLoaded" />
+        <WorkflowCanvas @ref="_canvas" Changed="OnChanged" Loaded="OnLoaded" OverlapPrevented="@(() => Say(T["NoOverlap"], warning: true))" />
     </section>
     <section class="panel pad">
         <h2>@T["Properties"]</h2>
@@ -114,9 +115,10 @@
 
     private WorkflowCanvas _canvas = null!;
     private SfSymbolPaletteComponent _palette = null!;
+    private SfSymbolPaletteComponent? _connectedPalette;
     private SfDiagramComponent? _paletteTarget;
     private DiagramObjectCollection<Palette> _palettes = [];
-    private readonly SymbolMargin _symbolMargin = new() { Left = 8, Right = 8, Top = 8, Bottom = 8 };
+    private SymbolMargin _symbolMargin = new();
 
     private IReadOnlyList<WorkflowSummary> _workflows = [];
     private IReadOnlyList<Asset> _assets = [];
@@ -138,16 +140,25 @@
     {
         if (firstRender) await OpenAsync(StepIds.IsValid(RequestedId) ? RequestedId : "hvacRepair", ask: false);
 
-        // Opening a workflow creates a new diagram, so point the palette at the one on screen.
+        // Opening a workflow creates a new diagram. A palette keeps dropping on the first diagram it was given,
+        // so it is replaced together with the diagram. The new palette is on screen after the next render.
         if (_canvas.Diagram is { } diagram && !ReferenceEquals(diagram, _paletteTarget))
         {
             _paletteTarget = diagram;
-            _palette.Targets = new DiagramObjectCollection<SfDiagramComponent> { diagram };
+            BuildPalettes();
+            StateHasChanged();
+        }
+        else if (_paletteTarget is not null && !ReferenceEquals(_palette, _connectedPalette))
+        {
+            _connectedPalette = _palette;
+            _palette.Targets = new DiagramObjectCollection<SfDiagramComponent> { _paletteTarget };
         }
     }
 
     private void BuildPalettes()
     {
+        // Everything given to a palette is new each time, because a palette clears its objects when it is removed.
+        _symbolMargin = new() { Left = 8, Right = 8, Top = 8, Bottom = 8 };
         var steps = new DiagramObjectCollection<NodeBase>();
         foreach (var type in Enum.GetValues<StepType>())
             steps.Add(DiagramShapes.Step(StepIds.Stem(type), type, T["Type_" + type], showPorts: true));
@@ -160,6 +171,21 @@
             new Palette { ID = "lanes", Title = T["Lanes"], IsExpanded = true, Symbols = new DiagramObjectCollection<NodeBase> { lane } }
         ];
     }
+
+    /// <summary>The palette does not draw the text inside a symbol, so its name goes below it.</summary>
+    private static SymbolInfo DescribeSymbol(IDiagramObject symbol) => new()
+    {
+        Fit = true,
+        Description = new SymbolDescription
+        {
+            Text = symbol switch
+            {
+                Node node => node.Annotations?.FirstOrDefault()?.Content,
+                Syncfusion.Blazor.Diagram.Lane lane => lane.Header?.Annotation?.Content,
+                _ => null
+            } ?? ""
+        }
+    };
 
     private async Task OpenAsync(string? id, bool ask = true)
     {
@@ -206,6 +232,7 @@
     {
         _idInvalid = false;
         _dirty |= edited;
+        if (edited) Say(null);
     }
 
     private void Rename(ChangeEventArgs e)
@@ -219,6 +246,13 @@
     {
         _checked = _canvas.ReadDefinition();
         _issues = WorkflowValidator.Validate(_checked);
+    }
+
+    /// <summary>The list of problems is below the drawing and can be off screen, so the result is also shown on top.</summary>
+    private void ShowProblems()
+    {
+        Validate();
+        Say(_issues!.Count == 0 ? T["NoProblems"] : T["Problems", _issues.Count], warning: _issues.Count > 0);
     }
 
     private async Task SaveAsync()

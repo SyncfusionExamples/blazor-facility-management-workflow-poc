@@ -29,14 +29,17 @@ public partial class WorkflowCanvas
     private readonly Dictionary<string, LocalizedText> _roles = [];
 
     private string? _selectedStep, _selectedLink;
-    /// <summary>Distance from the swimlane's corner to the point lane positions are measured from.</summary>
-    private (double X, double Y) _origin = (DiagramShapes.LaneHeader, DiagramShapes.SwimlaneHeader);
+    private HashSet<(string, string)> _overlaps = [];
+    private bool _undoingOverlap;
 
     [Parameter] public bool ReadOnly { get; set; }
     /// <summary>Raised when the drawing, the data or the selection changes. The argument is true for an edit.</summary>
     [Parameter] public EventCallback<bool> Changed { get; set; }
     /// <summary>Raised when a workflow is on screen. The argument is true if the saved drawing had to be redrawn.</summary>
     [Parameter] public EventCallback<bool> Loaded { get; set; }
+
+    /// <summary>Raised when an action was undone because it put one step on top of another.</summary>
+    [Parameter] public EventCallback OverlapPrevented { get; set; }
 
     public SfDiagramComponent? Diagram => _diagram;
     public Step? SelectedStep => _selectedStep is null ? null : _steps.GetValueOrDefault(_selectedStep);
@@ -93,11 +96,11 @@ public partial class WorkflowCanvas
                 return;
             }
         }
-        else MeasureOrigin();
 
         ShowTexts();
         _diagram.FitToPage(new FitOptions { Mode = FitMode.Both, Region = DiagramRegion.Content });
         _diagram.ClearHistory();
+        _overlaps = Overlaps();
         _busy = false;
         await Loaded.InvokeAsync(_redrawn);
         _redrawn = false;
@@ -146,7 +149,10 @@ public partial class WorkflowCanvas
             {
                 var node = Create(step);
                 var position = layout.Steps.GetValueOrDefault(step.Id);
-                (node.LaneOffsetX, node.LaneOffsetY) = (position?.X ?? 40, position?.Y ?? 30);
+                // The layout stores the top left corner inside the lane body. Syncfusion places the centre, and counts X from
+                // the outer edge of the lane header. It also keeps steps at least 20 pixels from the edges of the lane body.
+                node.LaneOffsetX = DiagramShapes.LaneHeader + (position?.X ?? 40) + Number(node.Width) / 2;
+                node.LaneOffsetY = (position?.Y ?? 30) + Number(node.Height) / 2;
                 shape.Children.Add(node);
             }
             lanes.Add(shape);
@@ -164,9 +170,10 @@ public partial class WorkflowCanvas
                 Header = new SwimlaneHeader
                 {
                     Height = DiagramShapes.SwimlaneHeader,
-                    Annotation = new ShapeAnnotation { Content = _document.Name.For(language) },
-                    Style = new TextStyle { Fill = "#0f6cbd", StrokeColor = "#0f6cbd", Color = "#ffffff" }
+                    Annotation = new ShapeAnnotation { Content = _document.Name.For(language), Style = new TextStyle { Color = "#ffffff" } },
+                    Style = new TextStyle { Fill = "#0f6cbd", StrokeColor = "#0f6cbd" }
                 },
+                Phases = new DiagramObjectCollection<Phase> { DiagramShapes.HiddenPhase(layout.LaneWidth) },
                 Lanes = lanes
             });
 
@@ -224,8 +231,8 @@ public partial class WorkflowCanvas
             {
                 layout.LaneHeights[CleanId(lane.ID)] = Number(lane.Height, 120);
                 foreach (var node in lane.Children)
-                    AddPosition(node, node.OffsetX - Number(node.Width) / 2 - left - _origin.X,
-                                      node.OffsetY - Number(node.Height) / 2 - top - _origin.Y);
+                    AddPosition(node, node.OffsetX - Number(node.Width) / 2 - left - DiagramShapes.LaneHeader,
+                                      node.OffsetY - Number(node.Height) / 2 - top - DiagramShapes.SwimlaneHeader);
                 top += Number(lane.Height, 120);
             }
         }
@@ -268,10 +275,13 @@ public partial class WorkflowCanvas
 
     private IEnumerable<SfLane> Lanes() => _swimlanes.SelectMany(s => s.Lanes);
 
-    /// <summary>Steps inside lanes, then steps outside them. Each step is returned once.</summary>
+    /// <summary>
+    /// Steps inside lanes, then steps outside them. Each step is returned once.
+    /// A pasted step has the ID of its original plus a suffix, so IDs are compared by how they start.
+    /// </summary>
     private IEnumerable<Node> AllNodes() =>
         Lanes().SelectMany(l => l.Children)
-               .Concat(_nodes.Where(n => n is not Swimlane && (_steps.ContainsKey(n.ID) || TypeFromId(n.ID) is not null)))
+               .Concat(_nodes.Where(n => n is not Swimlane && (TypeFromId(n.ID) is not null || _steps.Keys.Any(id => n.ID.StartsWith(id, StringComparison.Ordinal)))))
                .DistinctBy(n => n.ID);
 
     private SfLane? LaneOf(string nodeId) => Lanes().FirstOrDefault(l => l.Children.Any(n => n.ID == nodeId));
@@ -418,42 +428,50 @@ public partial class WorkflowCanvas
     private async Task OnSelectionChangedAsync(Syncfusion.Blazor.Diagram.SelectionChangedEventArgs args)
     {
         if (ReadOnly || _busy) return;
-        var item = args.NewValue?.Count == 1 ? args.NewValue[0] : null;
+        ReadSelection(args.NewValue?.Count == 1 ? args.NewValue[0] : null);
+        await Changed.InvokeAsync(false);
+    }
+
+    private void ReadSelection(IDiagramObject? item)
+    {
         _selectedLink = (item as Connector)?.ID;
         _selectedStep = item is Node node and not Swimlane && FindNode(node.ID) is { } step ? step.ID : null;
         if (_selectedStep is not null) EnsureStep(FindNode(_selectedStep)!);
-        await Changed.InvokeAsync(false);
     }
 
     private async Task OnHistoryChangedAsync(HistoryChangedEventArgs args)
     {
-        if (ReadOnly || _busy) return;
+        if (ReadOnly || _busy || _undoingOverlap) return;
+
+        // Moving, resizing, dropping, pasting and redo all end here, so one check covers them all.
+        // Only new overlaps count, so a drawing that was saved with one can still be edited.
+        var overlaps = Overlaps();
+        if (args.ActionTrigger != HistoryChangedAction.Undo && !overlaps.IsSubsetOf(_overlaps))
+        {
+            _undoingOverlap = true;
+            await Task.Yield(); // Let the diagram finish the current action first.
+            _diagram!.Undo();
+            await Task.Yield();
+            _undoingOverlap = false;
+            ReadSelection();
+            await OverlapPrevented.InvokeAsync();
+            return;
+        }
+        _overlaps = overlaps;
+        ReadSelection(); // A dropped step is selected before it is in its lane, so look again.
         await Changed.InvokeAsync(true);
     }
 
-    // ---------- Small helpers ----------
-
-    /// <summary>
-    /// Compares a known lane position with where the diagram really drew it. The documentation does not say
-    /// whether lane positions include the lane header, so this is measured instead of assumed.
-    /// </summary>
-    private void MeasureOrigin()
+    private void ReadSelection()
     {
-        if (_swimlanes.FirstOrDefault() is not { } swimlane) return;
-        var laneTop = swimlane.OffsetY - Number(swimlane.Height) / 2;
-        foreach (var lane in swimlane.Lanes)
-        {
-            if (lane.Children.FirstOrDefault() is { } node)
-            {
-                var x = node.OffsetX - Number(node.Width) / 2 - (swimlane.OffsetX - Number(swimlane.Width) / 2) - node.LaneOffsetX;
-                var y = node.OffsetY - Number(node.Height) / 2 - laneTop - node.LaneOffsetY;
-                // Ignore a measurement taken before the diagram has laid the nodes out.
-                if (x is >= 0 and < 100 && y is >= 0 and < 100) _origin = (x, y);
-                return;
-            }
-            laneTop += Number(lane.Height, 120);
-        }
+        var items = (_diagram!.SelectionSettings?.Nodes ?? []).Cast<IDiagramObject>().Concat(_diagram.SelectionSettings?.Connectors ?? []).ToList();
+        ReadSelection(items.Count == 1 ? items[0] : null);
     }
+
+    private HashSet<(string, string)> Overlaps() => StepBounds.OverlappingPairs(AllNodes().Select(n =>
+        new StepBounds(n.ID, n.OffsetX - Number(n.Width) / 2, n.OffsetY - Number(n.Height) / 2, Number(n.Width), Number(n.Height))));
+
+    // ---------- Small helpers ----------
 
     private static string Label(Node node) => node.Annotations?.FirstOrDefault()?.Content ?? "";
 

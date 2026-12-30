@@ -5,7 +5,7 @@ All assets and work orders are synthetic. The workflow is a proposed use case, n
 
 ## Run it
 
-You need the .NET 10 SDK, access to nuget.org and a Syncfusion license or trial key.
+You need the .NET 8 SDK, access to nuget.org and a Syncfusion license or trial key.
 
 ```
 dotnet user-secrets set SyncfusionLicenseKey "<your key>" --project src/FacilityWorkflow.Web
@@ -21,29 +21,16 @@ Run the core tests, which need no license and no packages:
 dotnet run --project tests/FacilityWorkflow.Tests
 ```
 
-To use .NET 8, change `TargetFramework` in `Directory.Build.props`, add `<LangVersion>latest</LangVersion>` next to it,
-and replace `MapStaticAssets()` with `UseStaticFiles()` in `Program.cs`.
+To use .NET 10, change `TargetFramework` in `Directory.Build.props` to `net10.0`,
+and replace `UseStaticFiles()` with `MapStaticAssets()` in `Program.cs`.
 
-## Status of this build: read before a demo
-
-The Syncfusion package could not be downloaded where this code was written.
+## Status of this build
 
 | Checked | How |
 | --- | --- |
-| Model, validator, simulator, JSON storage | Test runner on .NET 10 |
-| Page logic: properties, undo of property edits, save, reload, languages, Monitor, drafts | Browser run on .NET 8 with a stand-in for the Syncfusion components |
-| Syncfusion API names | Compared with Syncfusion's documentation and public samples |
-
-**Not checked:** a build against Syncfusion.Blazor.Diagram 36.1.32, and anything the real diagram draws or does.
-Do this first:
-
-1. **Build.** Fix any API name that differs in 36.1.32. Syncfusion code is only in `DiagramShapes.cs`, `WorkflowCanvas` and `Design.razor`.
-2. **Look at the sample.** Four lanes, eight steps, nine links, with no link crossing a step.
-3. **Reload.** Move a step, save, and refresh the page. If a yellow notice says the drawing was redrawn, swimlanes did not
-   survive `SaveDiagram`/`LoadDiagramAsync` and the fallback is in use. The workflow data is still complete.
-4. **Drop.** Drag each step type and a lane from the palette. Check that a step gets the right type and the role of its lane.
-5. **Undo.** Change an SLA, move the step, then undo twice and redo twice.
-6. **Export.** Check that SVG and PNG show the whole workflow on one page.
+| Build against Syncfusion.Blazor.Diagram 36.1.32 | On .NET 8. **The .NET 10 build has not been run.** |
+| Model, validator, simulator, JSON storage, overlap rule | Test runner |
+| Every criterion in [ACCEPTANCE.md](ACCEPTANCE.md) except the optional grid | Scripted run in Microsoft Edge on .NET 8 |
 
 ## Demo script
 
@@ -73,6 +60,8 @@ Users link steps by dragging from the dots on a step's edge, and delete with the
 - No BIM/CAD editing, no DWG, RVT or IFC files, and no PDF export.
 - The optional DataGrid of work orders is not included.
 - A step's role comes from its lane, so it is changed by moving the step.
+- Steps cannot overlap. A move, resize, drop or paste that would cause it is undone with a message. Syncfusion pastes a copy
+  next to its original, so copy and paste of a step is refused; use the palette instead.
 - Changing the language reloads the page. The browser warns if there are unsaved changes.
 - Renaming the workflow is not part of undo, and its title on the diagram updates when the workflow is next opened.
 - A native speaker should review the Italian texts. Syncfusion's own built-in texts are not translated.
