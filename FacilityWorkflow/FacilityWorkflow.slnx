@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FacilityWorkflow.Core/FacilityWorkflow.Core.csproj" />
+    <Project Path="src/FacilityWorkflow.Web/FacilityWorkflow.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FacilityWorkflow.Tests/FacilityWorkflow.Tests.csproj" />
+  </Folder>
+</Solution>

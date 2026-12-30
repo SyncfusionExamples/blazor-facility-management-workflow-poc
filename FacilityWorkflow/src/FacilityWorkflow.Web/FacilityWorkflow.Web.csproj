@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>facility-workflow-poc</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FacilityWorkflow.Core/FacilityWorkflow.Core.csproj" />
+    <PackageReference Include="Syncfusion.Blazor.Diagram" Version="$(SyncfusionVersion)" />
+    <PackageReference Include="Syncfusion.Blazor.Themes" Version="$(SyncfusionVersion)" />
+  </ItemGroup>
+</Project>

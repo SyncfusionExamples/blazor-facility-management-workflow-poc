@@ -1,0 +1,32 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Nav
+
+<header class="top">
+    <h1>@T["AppTitle"]</h1>
+    <nav>
+        <a href="@Link("")" class="@Active("")">@T["Design"]</a>
+        <a href="@Link("monitor")" class="@Active("monitor")">@T["Monitor"]</a>
+    </nav>
+    <div class="languages" role="group" aria-label="@T["Language"]">
+        <button class="@(Languages.Current == "en" ? "on" : "")" @onclick="@(() => Switch("en-US"))">English</button>
+        <button class="@(Languages.Current == "it" ? "on" : "")" @onclick="@(() => Switch("it-IT"))">Italiano</button>
+    </div>
+</header>
+<main>@Body</main>
+
+@code {
+    private Uri Here => Nav.ToAbsoluteUri(Nav.Uri);
+    private string Page => Here.AbsolutePath.Trim('/');
+
+    // The open workflow stays selected when moving between the two views.
+    private string Link(string page) => page + Here.Query is { Length: > 0 } url ? url : "./";
+    private string Active(string page) => Page == page ? "on" : "";
+
+    private void Switch(string culture) =>
+        Nav.NavigateTo($"language/{culture}?returnUrl={Uri.EscapeDataString(Here.PathAndQuery)}", forceLoad: true);
+
+    protected override void OnInitialized() => Nav.LocationChanged += Refresh;
+    private void Refresh(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+    public void Dispose() => Nav.LocationChanged -= Refresh;
+}

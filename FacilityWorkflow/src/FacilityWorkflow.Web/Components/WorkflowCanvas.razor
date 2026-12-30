@@ -1,0 +1,12 @@
+@* The swimlane diagram, shared by the Design and Monitor views.
+   The workflow data (_steps, _conditions, _roles) is kept apart from the drawing and joined to it by diagram ID. *@
+@using Syncfusion.Blazor.Diagram
+
+<SfDiagramComponent @key="_drawing" @ref="_diagram" Width="100%" Height="640px"
+                    @bind-Swimlanes="_swimlanes" @bind-Nodes="_nodes" @bind-Connectors="_connectors"
+                    InteractionController="@(ReadOnly ? DiagramInteractions.ZoomPan : DiagramInteractions.Default)"
+                    Created="OnCreatedAsync" ConnectorCreating="OnConnectorCreating"
+                    SelectionChanged="OnSelectionChangedAsync" HistoryChanged="OnHistoryChangedAsync">
+    <SnapSettings Constraints="SnapConstraints.None" />
+    <DiagramHistoryManager Undo="@(entry => RestoreAsync(entry.UndoObject))" Redo="@(entry => RestoreAsync(entry.RedoObject))" />
+</SfDiagramComponent>

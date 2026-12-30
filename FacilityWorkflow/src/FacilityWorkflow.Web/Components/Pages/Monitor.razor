@@ -1,0 +1,169 @@
+@page "/monitor"
+@inject IWorkflowRepository Repository
+@inject IFacilityDataSource Facility
+@inject ILogger<Monitor> Log
+@implements IDisposable
+
+<PageTitle>@T["Monitor"] - @T["AppTitle"]</PageTitle>
+
+<div class="bar">
+    <label><span>@T["Workflow"]</span>
+        <select value="@_document?.Id" @onchange="e => OpenAsync((string?)e.Value)">
+            @foreach (var w in _workflows) { <option value="@w.Id">@w.Name.For(Languages.Current)</option> }
+        </select>
+    </label>
+    <label><span>@T["Scenario"]</span>
+        <select value="@_scenario" @onchange="e => StartAsync(Enum.Parse<Scenario>((string)e.Value!))" disabled="@(!CanRun)">
+            @foreach (var s in Enum.GetValues<Scenario>()) { <option value="@s">@T["Scenario_" + s]</option> }
+        </select>
+    </label>
+    <button class="primary" @onclick="TogglePlay" disabled="@(!CanRun || _state?.IsFinished == true)">@T[_playing is null ? "Play" : "Pause"]</button>
+    <button @onclick="NextAsync" disabled="@(!CanRun || _state?.IsFinished == true)">@T["NextStep"]</button>
+    <button @onclick="() => StartAsync(_scenario)" disabled="@(!CanRun)">@T["Reset"]</button>
+    <span class="state">@T["SyntheticData"]</span>
+</div>
+
+@if (_message is not null) { <p class="message warn" role="status">@_message</p> }
+
+<div class="work two">
+    <section class="panel canvas">
+        <WorkflowCanvas @ref="_canvas" ReadOnly="true" Loaded="OnLoadedAsync" />
+    </section>
+    <section class="panel pad">
+        @if (_order is not null && _state is not null)
+        {
+            <h2>@T["WorkOrder"] @_order.Id</h2>
+            <dl>
+                <dt>@T["Summary"]</dt><dd>@_order.Summary.For(Languages.Current)</dd>
+                <dt>@T["Asset"]</dt><dd>@_order.AssetId, @_asset?.Name.For(Languages.Current)</dd>
+                <dt>@T["Location"]</dt><dd>@_asset?.Location.For(Languages.Current)</dd>
+                <dt>@T["Priority"]</dt><dd>@T["Priority_" + _order.Priority]</dd>
+                <dt>@T["AssignedTo"]</dt><dd>@_order.AssignedTo.For(Languages.Current)</dd>
+                <dt>@T["Created"]</dt><dd>@_order.CreatedAt.ToString("f")</dd>
+                <dt>@T["SimulatedTime"]</dt><dd>@_order.CreatedAt.AddMinutes(_elapsed).ToString("f")</dd>
+                <dt>@T["CurrentStep"]</dt>
+                <dd aria-live="polite">
+                    @if (_state.CurrentStepId is { } id)
+                    {
+                        @_document!.Definition.FindStep(id)!.Name.For(Languages.Current)<text>, </text>@T["Status_" + _state.Steps[id]]
+                    }
+                    else { @T["Finished"] }
+                </dd>
+                @if (_state.MinutesToSla is { } left)
+                {
+                    <dt>@T["SlaDue"]</dt><dd>@_order.CreatedAt.AddMinutes(_elapsed + left).ToString("f")</dd>
+                }
+            </dl>
+        }
+        <h2>@T["Legend"]</h2>
+        <ul class="legend">
+            @foreach (var status in Enum.GetValues<StepStatus>())
+            {
+                var look = DiagramShapes.Look(status);
+                <li><i style="background:@look.Fill;border-color:@look.Stroke" aria-hidden="true">@look.Icon</i>@T["Status_" + status]</li>
+            }
+        </ul>
+    </section>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "id")] private string? RequestedId { get; set; }
+
+    private const double MinutesPerTick = 5;
+    private WorkflowCanvas _canvas = null!;
+    private IReadOnlyList<WorkflowSummary> _workflows = [];
+    private WorkflowDocument? _document;
+    private Scenario _scenario = Scenario.Urgent;
+    private IReadOnlyList<TimelineEntry> _timeline = [];
+    private RunState? _state;
+    private WorkOrder? _order;
+    private Asset? _asset;
+    private double _elapsed;
+    private bool _ready;
+    private string? _message;
+    private CancellationTokenSource? _playing;
+
+    private bool CanRun => _ready && _document is { IsDraft: false };
+
+    protected override async Task OnInitializedAsync() => _workflows = await Repository.ListAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await OpenAsync(StepIds.IsValid(RequestedId) ? RequestedId : "hvacRepair");
+    }
+
+    private async Task OpenAsync(string? id)
+    {
+        Stop();
+        _ready = false;
+        _state = null;
+        _message = null;
+        try
+        {
+            _document = id is null ? null : await Repository.LoadAsync(id);
+            if (_document is not null) _canvas.Open(_document);
+            if (_document is { IsDraft: true }) _message = T["DraftMonitor"];
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            Log.LogError(e, "Could not open workflow {Id}", id);
+            _message = T["OpenFailed"];
+        }
+        StateHasChanged();
+    }
+
+    private async Task OnLoadedAsync(bool redrawn)
+    {
+        _ready = true;
+        if (CanRun) await StartAsync(_scenario);
+    }
+
+    private async Task StartAsync(Scenario scenario)
+    {
+        Stop();
+        _scenario = scenario;
+        _order = await Facility.GetWorkOrderAsync(scenario);
+        _asset = (await Facility.GetAssetsAsync()).FirstOrDefault(a => a.Id == _order.AssetId);
+        _timeline = StatusSimulator.BuildTimeline(_document!.Definition, scenario);
+        await GoToAsync(0);
+    }
+
+    private async Task GoToAsync(double minutes)
+    {
+        _elapsed = minutes;
+        _state = StatusSimulator.GetState(_document!.Definition, _timeline, minutes);
+        await _canvas.ShowStatusAsync(_state.Steps);
+    }
+
+    private Task NextAsync()
+    {
+        Stop();
+        return GoToAsync(StatusSimulator.NextChange(_document!.Definition, _timeline, _elapsed));
+    }
+
+    private async Task TogglePlay()
+    {
+        if (_playing is not null) { Stop(); return; }
+        var run = _playing = new();
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(400));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(run.Token))
+            {
+                await GoToAsync(_elapsed + MinutesPerTick);
+                if (_state!.IsFinished) Stop();
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void Stop()
+    {
+        _playing?.Cancel();
+        _playing?.Dispose();
+        _playing = null;
+    }
+
+    public void Dispose() => Stop();
+}

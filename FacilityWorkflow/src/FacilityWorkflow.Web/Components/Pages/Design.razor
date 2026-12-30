@@ -1,0 +1,274 @@
+@page "/"
+@using Syncfusion.Blazor.Diagram
+@using Syncfusion.Blazor.Diagram.SymbolPalette
+@using Lane = FacilityWorkflow.Core.Lane
+@inject IWorkflowRepository Repository
+@inject IFacilityDataSource Facility
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+@inject ILogger<Design> Log
+
+<PageTitle>@T["Design"] - @T["AppTitle"]</PageTitle>
+<NavigationLock ConfirmExternalNavigation="_dirty" OnBeforeInternalNavigation="ConfirmLeaveAsync" />
+
+<div class="bar">
+    <label><span>@T["Workflow"]</span>
+        <select value="@_document?.Id" @onchange="e => OpenAsync((string?)e.Value)">
+            @if (_document is not null && _workflows.All(w => w.Id != _document.Id))
+            {
+                <option value="@_document.Id">@_document.Name.For(Languages.Current)</option>
+            }
+            @foreach (var w in _workflows)
+            {
+                <option value="@w.Id">@w.Name.For(Languages.Current)</option>
+            }
+        </select>
+    </label>
+    <label><span>@T["Name"]</span>
+        <input value="@_document?.Name.For(Languages.Current)" @onchange="Rename" maxlength="80" />
+    </label>
+    <button @onclick="NewAsync">@T["New"]</button>
+    <button class="primary" @onclick="SaveAsync" disabled="@(!_ready)">@T["Save"]</button>
+    <span class="gap"></span>
+    <button @onclick="@(() => _canvas.Undo())" disabled="@(!_ready)">@T["Undo"]</button>
+    <button @onclick="@(() => _canvas.Redo())" disabled="@(!_ready)">@T["Redo"]</button>
+    <span class="gap"></span>
+    <button @onclick="Validate" disabled="@(!_ready)">@T["Validate"]</button>
+    <button @onclick="@(() => ExportAsync(DiagramExportFormat.SVG))" disabled="@(!_ready)">@T["ExportSvg"]</button>
+    <button @onclick="@(() => ExportAsync(DiagramExportFormat.PNG))" disabled="@(!_ready)">@T["ExportPng"]</button>
+    <span class="state">
+        @if (_document is { Version: > 0 }) { @T["Version", _document.Version] @(_document.IsDraft ? $"({T["Draft"]})" : "") }
+        @if (_dirty) { <strong>@T["Unsaved"]</strong> }
+    </span>
+</div>
+
+@if (_message is not null) { <p class="message @(_warning ? "warn" : "")" role="status">@_message</p> }
+
+<div class="work">
+    <section class="panel">
+        <SfSymbolPaletteComponent @ref="_palette" Height="640px" Width="100%" Palettes="_palettes"
+                                  SymbolWidth="140" SymbolHeight="64" SymbolMargin="_symbolMargin" />
+    </section>
+    <section class="panel canvas">
+        <WorkflowCanvas @ref="_canvas" Changed="OnChanged" Loaded="OnLoaded" />
+    </section>
+    <section class="panel pad">
+        <h2>@T["Properties"]</h2>
+        @if (_canvas?.SelectedStep is { } step)
+        {
+            <div class="field"><span>@T["Type"]</span><output>@T["Type_" + step.Type]</output></div>
+            <label class="field"><span>@T["StepId"]</span>
+                <input @key="_idAttempt" value="@step.Id" @onchange="ChangeIdAsync" aria-invalid="@_idInvalid" />
+                @if (_idInvalid) { <span class="error" role="alert">@T["IdInvalid"]</span> }
+            </label>
+            <label class="field"><span>@T["Name"]</span>
+                <input value="@_canvas.SelectedName" @onchange="e => _canvas.SelectedName = (string?)e.Value" maxlength="80" />
+            </label>
+            <div class="field"><span>@T["Role"]</span><output>@(_canvas.SelectedRole?.For(Languages.Current) ?? T["NoRole"].Value)</output></div>
+            <label class="field"><span>@T["SlaHours"]</span>
+                <input type="number" min="0" step="0.5" value="@step.SlaHours?.ToString(CultureInfo.InvariantCulture)" @onchange="ChangeSlaAsync" />
+            </label>
+            <label class="field"><span>@T["Priority"]</span>
+                <select value="@step.Priority" @onchange="e => _canvas.EditStepAsync(s => s.Priority = Enum.Parse<Priority>((string)e.Value!))">
+                    @foreach (var p in Enum.GetValues<Priority>()) { <option value="@p">@T["Priority_" + p]</option> }
+                </select>
+            </label>
+            <label class="field"><span>@T["Asset"]</span>
+                <select value="@(step.AssetId ?? "")" @onchange="@(e => _canvas.EditStepAsync(s => s.AssetId = e.Value is string { Length: > 0 } id ? id : null))">
+                    <option value="">@T["None"]</option>
+                    @foreach (var a in _assets) { <option value="@a.Id">@a.Id, @a.Name.For(Languages.Current)</option> }
+                </select>
+            </label>
+        }
+        else if (_canvas is { HasSelectedLink: true })
+        {
+            <label class="field"><span>@T["Condition"]</span>
+                <input list="conditions" value="@T.Condition(_canvas.SelectedCondition)" @onchange="e => _canvas.SetCondition((string?)e.Value)" maxlength="40" />
+                <datalist id="conditions">
+                    @foreach (var c in Conditions.Known) { <option value="@T.Condition(c)"></option> }
+                </datalist>
+            </label>
+        }
+        else { <p class="note">@T["NothingSelected"]</p> }
+    </section>
+</div>
+
+@if (_issues is not null)
+{
+    <section class="panel pad issues" aria-live="polite">
+        <h2>@(_issues.Count == 0 ? T["NoProblems"] : T["Problems", _issues.Count])</h2>
+        <ul>
+            @foreach (var issue in _issues)
+            {
+                <li>
+                    @if (issue.ElementId is null) { <span>@Describe(issue)</span> }
+                    else { <button @onclick="() => _canvas!.Select(issue)">@Describe(issue)</button> }
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "id")] private string? RequestedId { get; set; }
+
+    private WorkflowCanvas _canvas = null!;
+    private SfSymbolPaletteComponent _palette = null!;
+    private SfDiagramComponent? _paletteTarget;
+    private DiagramObjectCollection<Palette> _palettes = [];
+    private readonly SymbolMargin _symbolMargin = new() { Left = 8, Right = 8, Top = 8, Bottom = 8 };
+
+    private IReadOnlyList<WorkflowSummary> _workflows = [];
+    private IReadOnlyList<Asset> _assets = [];
+    private WorkflowDocument? _document;
+    private WorkflowDefinition? _checked;
+    private IReadOnlyList<ValidationIssue>? _issues;
+    private bool _ready, _dirty, _warning, _idInvalid;
+    private int _idAttempt;
+    private string? _message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        BuildPalettes();
+        _assets = await Facility.GetAssetsAsync();
+        _workflows = await Repository.ListAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await OpenAsync(StepIds.IsValid(RequestedId) ? RequestedId : "hvacRepair", ask: false);
+
+        // Opening a workflow creates a new diagram, so point the palette at the one on screen.
+        if (_canvas.Diagram is { } diagram && !ReferenceEquals(diagram, _paletteTarget))
+        {
+            _paletteTarget = diagram;
+            _palette.Targets = new DiagramObjectCollection<SfDiagramComponent> { diagram };
+        }
+    }
+
+    private void BuildPalettes()
+    {
+        var steps = new DiagramObjectCollection<NodeBase>();
+        foreach (var type in Enum.GetValues<StepType>())
+            steps.Add(DiagramShapes.Step(StepIds.Stem(type), type, T["Type_" + type], showPorts: true));
+        var lane = DiagramShapes.Lane("lane", T["Lane"], 60);
+        lane.Width = 130;
+        lane.Header.Width = 25;
+        _palettes =
+        [
+            new Palette { ID = "steps", Title = T["Steps"], IsExpanded = true, Symbols = steps },
+            new Palette { ID = "lanes", Title = T["Lanes"], IsExpanded = true, Symbols = new DiagramObjectCollection<NodeBase> { lane } }
+        ];
+    }
+
+    private async Task OpenAsync(string? id, bool ask = true)
+    {
+        if (id is null || ask && _dirty && !await ConfirmAsync())
+        {
+            _workflows = [.. _workflows]; // The list goes back to the open workflow.
+            return;
+        }
+        try
+        {
+            Show(await Repository.LoadAsync(id) ?? SampleWorkflows.Empty(id));
+            Say(null);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            Log.LogError(e, "Could not open workflow {Id}", id);
+            Say(T["OpenFailed"], warning: true);
+        }
+        StateHasChanged();
+    }
+
+    private async Task NewAsync()
+    {
+        if (_dirty && !await ConfirmAsync()) return;
+        Show(SampleWorkflows.Empty(StepIds.Unique("workflow", _workflows.Select(w => w.Id).ToHashSet())));
+        Say(null);
+    }
+
+    private void Show(WorkflowDocument document)
+    {
+        _document = document;
+        _ready = _dirty = _idInvalid = false;
+        _issues = null;
+        _canvas.Open(document);
+    }
+
+    private void OnLoaded(bool redrawn)
+    {
+        _ready = true;
+        if (redrawn) Say(T["Rebuilt"], warning: true);
+    }
+
+    private void OnChanged(bool edited)
+    {
+        _idInvalid = false;
+        _dirty |= edited;
+    }
+
+    private void Rename(ChangeEventArgs e)
+    {
+        if (_document is null || e.Value is not string name || string.IsNullOrWhiteSpace(name)) return;
+        _document.Name[Languages.Current] = name.Trim();
+        _dirty = true;
+    }
+
+    private void Validate()
+    {
+        _checked = _canvas.ReadDefinition();
+        _issues = WorkflowValidator.Validate(_checked);
+    }
+
+    private async Task SaveAsync()
+    {
+        _canvas.WriteTo(_document!);
+        Validate();
+        _document!.IsDraft = _issues!.Count > 0;
+        try
+        {
+            var version = await Repository.SaveAsync(_document);
+            _dirty = false;
+            _workflows = await Repository.ListAsync();
+            Nav.NavigateTo($"?id={_document.Id}", replace: true);
+            Say(T[_document.IsDraft ? "SavedDraft" : "Saved", version], _document.IsDraft);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.LogError(e, "Could not save workflow {Id}", _document.Id);
+            Say(T["SaveFailed"], warning: true);
+        }
+    }
+
+    private Task ExportAsync(DiagramExportFormat format) => _canvas.ExportAsync(_document!.Id, format);
+
+    private async Task ChangeIdAsync(ChangeEventArgs e)
+    {
+        var id = ((string?)e.Value)?.Trim() ?? "";
+        if (_canvas.IsIdFree(id)) await _canvas.EditStepAsync(s => s.Id = id);
+        else
+        {
+            _idInvalid = true;
+            _idAttempt++; // Puts the current ID back in the box.
+        }
+    }
+
+    private Task ChangeSlaAsync(ChangeEventArgs e)
+    {
+        double? hours = double.TryParse((string?)e.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var h) && h >= 0 ? h : null;
+        return _canvas.EditStepAsync(s => s.SlaHours = hours);
+    }
+
+    private string Describe(ValidationIssue issue) =>
+        T["Issue_" + issue.Code, _checked?.FindStep(issue.ElementId)?.Name.For(Languages.Current) is { Length: > 0 } name ? name : issue.ElementId ?? ""];
+
+    private void Say(string? message, bool warning = false) => (_message, _warning) = (message, warning);
+
+    private ValueTask<bool> ConfirmAsync() => Js.InvokeAsync<bool>("confirm", T["LeaveUnsaved"].Value);
+
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (_dirty && !await ConfirmAsync()) context.PreventNavigation();
+    }
+}
