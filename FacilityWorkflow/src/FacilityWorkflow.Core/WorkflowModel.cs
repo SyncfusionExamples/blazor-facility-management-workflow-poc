@@ -93,6 +93,21 @@ public sealed class WorkflowLayout
 /// </summary>
 public sealed record StepPosition(double X, double Y, double Width, double Height, string? NodeId = null);
 
+/// <summary>The rectangle a step covers on the drawing.</summary>
+public sealed record StepBounds(string Id, double Left, double Top, double Width, double Height)
+{
+    /// <summary>True if the two steps share any area. Steps that only touch do not overlap.</summary>
+    public bool Overlaps(StepBounds other) =>
+        Left < other.Left + other.Width && other.Left < Left + Width && Top < other.Top + other.Height && other.Top < Top + Height;
+
+    /// <summary>Every pair of steps that overlap, with the lower ID first.</summary>
+    public static HashSet<(string, string)> OverlappingPairs(IEnumerable<StepBounds> steps)
+    {
+        var sorted = steps.OrderBy(s => s.Id, StringComparer.Ordinal).ToList();
+        return sorted.SelectMany((a, i) => sorted.Skip(i + 1).Where(a.Overlaps).Select(b => (a.Id, b.Id))).ToHashSet();
+    }
+}
+
 /// <summary>Each value is top, right, bottom or left. Null lets the diagram choose.</summary>
 public sealed record LinkPorts(string? From, string? To);
 

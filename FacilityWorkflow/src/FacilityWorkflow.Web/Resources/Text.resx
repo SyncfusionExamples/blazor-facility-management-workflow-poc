@@ -41,6 +41,7 @@
   <data name="OpenFailed" xml:space="preserve"><value>This workflow could not be opened. Its file may be damaged or from another version.</value></data>
   <data name="Rebuilt" xml:space="preserve"><value>The saved drawing did not load cleanly, so it was redrawn from the workflow data. Check the layout before you save.</value></data>
   <data name="LeaveUnsaved" xml:space="preserve"><value>You have unsaved changes. Leave without saving?</value></data>
+  <data name="NoOverlap" xml:space="preserve"><value>Steps cannot overlap, so the last change was undone. Choose a free space.</value></data>
   <data name="NoProblems" xml:space="preserve"><value>No problems found.</value></data>
   <data name="Problems" xml:space="preserve"><value>Problems: {0}</value></data>
   <data name="Scenario" xml:space="preserve"><value>Scenario</value></data>

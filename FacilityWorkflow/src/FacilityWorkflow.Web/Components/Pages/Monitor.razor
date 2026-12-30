@@ -144,11 +144,12 @@
     private async Task TogglePlay()
     {
         if (_playing is not null) { Stop(); return; }
-        var run = _playing = new();
+        _playing = new();
+        var stopped = _playing.Token; // Stop() disposes the source, and a disposed source no longer hands out its token.
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(400));
         try
         {
-            while (await timer.WaitForNextTickAsync(run.Token))
+            while (await timer.WaitForNextTickAsync(stopped))
             {
                 await GoToAsync(_elapsed + MinutesPerTick);
                 if (_state!.IsFinished) Stop();

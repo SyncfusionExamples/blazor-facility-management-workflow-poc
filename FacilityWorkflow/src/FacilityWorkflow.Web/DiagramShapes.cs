@@ -88,6 +88,13 @@ public static class DiagramShapes
         }
     };
 
+    /// <summary>A swimlane without phases gets a default one with a "Phase Title" row. This one takes no space.</summary>
+    public static Phase HiddenPhase(double width) => new()
+    {
+        Width = width,
+        Header = new SwimlaneHeader { Height = 0, Annotation = new ShapeAnnotation { Content = "" } }
+    };
+
     public static (string Fill, string Stroke, string Icon) Look(StepStatus status) => status switch
     {
         StepStatus.Active => ("#cfe4fa", "#0f6cbd", "◷"),

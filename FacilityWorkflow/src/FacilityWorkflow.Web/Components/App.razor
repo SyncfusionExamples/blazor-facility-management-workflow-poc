@@ -12,6 +12,15 @@
 <body>
     <Routes @rendermode="new InteractiveServerRenderMode(prerender: false)" />
     <script src="_content/Syncfusion.Blazor.Diagram/scripts/sf-diagramcomponent.min.js"></script>
-    <script src="_framework/blazor.web.js"></script>
+    <script src="_framework/blazor.web.js" autostart="false"></script>
+    @* The diagram script loads its helper scripts in the background. Starting Blazor before they are ready crashes some first loads. *@
+    <script type="module">
+        try {
+            await import(new URL("_content/Syncfusion.Blazor.Core/scripts/syncfusion-blazor-base.min.js", document.baseURI).href);
+            await sfBlazor.loadDependencies("sfdiagramcomponent");
+        } finally {
+            Blazor.start();
+        }
+    </script>
 </body>
 </html>

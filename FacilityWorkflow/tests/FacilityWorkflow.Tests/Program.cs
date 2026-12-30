@@ -29,6 +29,24 @@ Task Broken(IssueCode code, string? element, Action<WorkflowDefinition> change) 
         throw new Exception($"got: {string.Join(", ", issues)}");
 });
 
+await Sync("steps overlap only when they share area", () =>
+{
+    StepBounds At(string id, double x, double y) => new(id, x, y, 120, 52);
+    Equal(true, At("a", 0, 0).Overlaps(At("b", 119, 51)), "corner");
+    Equal(false, At("a", 0, 0).Overlaps(At("b", 120, 0)), "touching sides");
+    Equal(false, At("a", 0, 0).Overlaps(At("b", 0, 52)), "touching top and bottom");
+    Equal("(a, b)", string.Join(", ", StepBounds.OverlappingPairs([At("b", 10, 10), At("c", 500, 0), At("a", 0, 0)])), "pairs");
+});
+await Sync("sample layout has no overlapping steps", () =>
+{
+    var sample = SampleWorkflows.HvacRepair();
+    foreach (var lane in sample.Definition.Lanes)
+        Equal(0, StepBounds.OverlappingPairs(sample.Definition.Steps.Where(s => s.LaneId == lane.Id).Select(s =>
+        {
+            var p = sample.Layout.Steps[s.Id];
+            return new StepBounds(s.Id, p.X, p.Y, p.Width, p.Height);
+        })).Count, lane.Id);
+});
 await Sync("sample workflow is valid", () => Equal("", string.Join(", ", WorkflowValidator.Validate(Sample()))));
 await Broken(IssueCode.NoStart, null, w => w.Steps.RemoveAll(s => s.Type == StepType.ServiceRequest));
 await Broken(IssueCode.SeveralStarts, "second", w => w.Steps.Add(new() { Id = "second", Type = StepType.ServiceRequest, LaneId = "requester" }));
