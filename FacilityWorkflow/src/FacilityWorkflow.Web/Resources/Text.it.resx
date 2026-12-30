@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>Progettazione workflow di facility management</value></data>
+  <data name="Design" xml:space="preserve"><value>Progettazione</value></data>
+  <data name="Monitor" xml:space="preserve"><value>Monitoraggio</value></data>
+  <data name="Language" xml:space="preserve"><value>Lingua</value></data>
+  <data name="Workflow" xml:space="preserve"><value>Workflow</value></data>
+  <data name="Name" xml:space="preserve"><value>Nome</value></data>
+  <data name="New" xml:space="preserve"><value>Nuovo</value></data>
+  <data name="Save" xml:space="preserve"><value>Salva</value></data>
+  <data name="Undo" xml:space="preserve"><value>Annulla</value></data>
+  <data name="Redo" xml:space="preserve"><value>Ripeti</value></data>
+  <data name="Validate" xml:space="preserve"><value>Convalida</value></data>
+  <data name="ExportSvg" xml:space="preserve"><value>Esporta SVG</value></data>
+  <data name="ExportPng" xml:space="preserve"><value>Esporta PNG</value></data>
+  <data name="Steps" xml:space="preserve"><value>Passaggi</value></data>
+  <data name="Lanes" xml:space="preserve"><value>Corsie</value></data>
+  <data name="Lane" xml:space="preserve"><value>Corsia</value></data>
+  <data name="Properties" xml:space="preserve"><value>Proprietà</value></data>
+  <data name="NothingSelected" xml:space="preserve"><value>Seleziona un passaggio o un collegamento per modificarlo. Trascina dai punti di un passaggio per collegarlo a un altro.</value></data>
+  <data name="StepId" xml:space="preserve"><value>ID</value></data>
+  <data name="IdInvalid" xml:space="preserve"><value>Usa lettere e cifre, iniziando con una lettera. L'ID non deve essere usato da un altro passaggio.</value></data>
+  <data name="Type" xml:space="preserve"><value>Tipo</value></data>
+  <data name="Role" xml:space="preserve"><value>Ruolo (definito dalla corsia)</value></data>
+  <data name="NoRole" xml:space="preserve"><value>Fuori dalle corsie</value></data>
+  <data name="SlaHours" xml:space="preserve"><value>SLA (ore dalla richiesta)</value></data>
+  <data name="Priority" xml:space="preserve"><value>Priorità</value></data>
+  <data name="Asset" xml:space="preserve"><value>Asset</value></data>
+  <data name="None" xml:space="preserve"><value>Nessuno</value></data>
+  <data name="Condition" xml:space="preserve"><value>Condizione</value></data>
+  <data name="Unsaved" xml:space="preserve"><value>Modifiche non salvate</value></data>
+  <data name="Version" xml:space="preserve"><value>Versione {0}</value></data>
+  <data name="Draft" xml:space="preserve"><value>bozza</value></data>
+  <data name="Saved" xml:space="preserve"><value>Salvato come versione {0}.</value></data>
+  <data name="SavedDraft" xml:space="preserve"><value>Salvato come bozza, versione {0}. Correggi i problemi qui sotto per usarlo nel monitoraggio.</value></data>
+  <data name="SaveFailed" xml:space="preserve"><value>Il workflow non è stato salvato. Riprova.</value></data>
+  <data name="OpenFailed" xml:space="preserve"><value>Impossibile aprire il workflow. Il file potrebbe essere danneggiato o di un'altra versione.</value></data>
+  <data name="Rebuilt" xml:space="preserve"><value>Il disegno salvato non è stato caricato correttamente ed è stato ricreato dai dati del workflow. Controlla il layout prima di salvare.</value></data>
+  <data name="LeaveUnsaved" xml:space="preserve"><value>Ci sono modifiche non salvate. Uscire senza salvare?</value></data>
+  <data name="NoProblems" xml:space="preserve"><value>Nessun problema trovato.</value></data>
+  <data name="Problems" xml:space="preserve"><value>Problemi: {0}</value></data>
+  <data name="Scenario" xml:space="preserve"><value>Scenario</value></data>
+  <data name="Scenario_Normal" xml:space="preserve"><value>Normale</value></data>
+  <data name="Scenario_Urgent" xml:space="preserve"><value>Urgente</value></data>
+  <data name="Scenario_Overdue" xml:space="preserve"><value>Urgente, SLA superato</value></data>
+  <data name="Play" xml:space="preserve"><value>Avvia</value></data>
+  <data name="Pause" xml:space="preserve"><value>Pausa</value></data>
+  <data name="NextStep" xml:space="preserve"><value>Prossimo evento</value></data>
+  <data name="Reset" xml:space="preserve"><value>Ricomincia</value></data>
+  <data name="SimulatedTime" xml:space="preserve"><value>Ora simulata</value></data>
+  <data name="SyntheticData" xml:space="preserve"><value>Dati di esempio. Nessun impianto o ordine di lavoro reale.</value></data>
+  <data name="WorkOrder" xml:space="preserve"><value>Ordine di lavoro</value></data>
+  <data name="Summary" xml:space="preserve"><value>Descrizione</value></data>
+  <data name="Location" xml:space="preserve"><value>Posizione</value></data>
+  <data name="AssignedTo" xml:space="preserve"><value>Assegnato a</value></data>
+  <data name="Created" xml:space="preserve"><value>Creato</value></data>
+  <data name="CurrentStep" xml:space="preserve"><value>Passaggio attuale</value></data>
+  <data name="SlaDue" xml:space="preserve"><value>Scadenza SLA</value></data>
+  <data name="Finished" xml:space="preserve"><value>Terminato</value></data>
+  <data name="DraftMonitor" xml:space="preserve"><value>Questo workflow è una bozza. Correggi i problemi in Progettazione prima di eseguirlo qui.</value></data>
+  <data name="Legend" xml:space="preserve"><value>Stato</value></data>
+  <data name="Status" xml:space="preserve"><value>Stato</value></data>
+  <data name="Status_NotStarted" xml:space="preserve"><value>Non iniziato</value></data>
+  <data name="Status_Active" xml:space="preserve"><value>In corso</value></data>
+  <data name="Status_Completed" xml:space="preserve"><value>Completato</value></data>
+  <data name="Status_Overdue" xml:space="preserve"><value>In ritardo</value></data>
+  <data name="Priority_Normal" xml:space="preserve"><value>Normale</value></data>
+  <data name="Priority_Urgent" xml:space="preserve"><value>Urgente</value></data>
+  <data name="Type_ServiceRequest" xml:space="preserve"><value>Richiesta di servizio</value></data>
+  <data name="Type_Decision" xml:space="preserve"><value>Decisione</value></data>
+  <data name="Type_Approval" xml:space="preserve"><value>Approvazione</value></data>
+  <data name="Type_WorkOrder" xml:space="preserve"><value>Ordine di lavoro</value></data>
+  <data name="Type_Inspection" xml:space="preserve"><value>Ispezione</value></data>
+  <data name="Type_Close" xml:space="preserve"><value>Chiusura</value></data>
+  <data name="Condition_yes" xml:space="preserve"><value>Sì</value></data>
+  <data name="Condition_no" xml:space="preserve"><value>No</value></data>
+  <data name="Condition_pass" xml:space="preserve"><value>Superata</value></data>
+  <data name="Condition_fail" xml:space="preserve"><value>Non superata</value></data>
+  <data name="Issue_NoStart" xml:space="preserve"><value>Aggiungi un passaggio di richiesta di servizio per avviare il workflow.</value></data>
+  <data name="Issue_SeveralStarts" xml:space="preserve"><value>{0}: una sola richiesta di servizio può avviare il workflow.</value></data>
+  <data name="Issue_NoClose" xml:space="preserve"><value>Aggiungi un passaggio di chiusura per terminare il workflow.</value></data>
+  <data name="Issue_DuplicateId" xml:space="preserve"><value>{0}: un altro passaggio usa questo ID.</value></data>
+  <data name="Issue_LinkNotConnected" xml:space="preserve"><value>Un collegamento non è unito a un passaggio a entrambe le estremità.</value></data>
+  <data name="Issue_CloseHasNext" xml:space="preserve"><value>{0}: un passaggio di chiusura non può portare a un altro passaggio.</value></data>
+  <data name="Issue_NoNextStep" xml:space="preserve"><value>{0}: collega questo passaggio al successivo.</value></data>
+  <data name="Issue_NotReachable" xml:space="preserve"><value>{0}: nessun percorso dalla richiesta di servizio arriva qui.</value></data>
+  <data name="Issue_CannotReachClose" xml:space="preserve"><value>{0}: nessun percorso da qui porta a un passaggio di chiusura.</value></data>
+  <data name="Issue_TooFewBranches" xml:space="preserve"><value>{0}: aggiungi almeno due collegamenti in uscita.</value></data>
+  <data name="Issue_BranchWithoutCondition" xml:space="preserve"><value>Un collegamento in uscita da una decisione o da un'ispezione non ha una condizione.</value></data>
+  <data name="Issue_RepeatedCondition" xml:space="preserve"><value>{0}: due collegamenti in uscita hanno la stessa condizione.</value></data>
+  <data name="Issue_SeveralNextSteps" xml:space="preserve"><value>{0}: usa un passaggio di decisione per creare una diramazione.</value></data>
+  <data name="Issue_NoLane" xml:space="preserve"><value>{0}: sposta questo passaggio in una corsia per assegnargli un ruolo.</value></data>
+  <data name="Issue_SlaMissing" xml:space="preserve"><value>{0}: inserisci uno SLA superiore a zero ore.</value></data>
+</root>
